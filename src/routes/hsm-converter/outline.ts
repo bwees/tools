@@ -15,10 +15,21 @@ export const line = (z: number, r: number): OutlinePoint => [round(z), round(r),
 const toOutline = (profile: ProfilePoint[]) =>
 	profile.map((point) => line(point.z, point.diameter / 2));
 
-const isDrawable = (profile: ProfilePoint[]) =>
+/** Vendor files can have profiles with impossible sizes. */
+export const isDrawable = (profile: ProfilePoint[]) =>
 	profile.every(
-		(point, index) => point.diameter > 0 && (index === 0 || point.z >= profile[index - 1].z)
+		(point, index) => point.diameter > 0 && point.z >= (index === 0 ? 0 : profile[index - 1].z)
 	);
+
+/** The part of a profile that is below a height. */
+function clip(profile: ProfilePoint[], top: number): ProfilePoint[] {
+	const inside = profile.filter((point) => point.z <= top);
+	const last = inside.at(-1);
+	const next = profile.at(inside.length);
+	if (!last || !next) return inside;
+	const ratio = (top - last.z) / (next.z - last.z);
+	return [...inside, { z: top, diameter: last.diameter + ratio * (next.diameter - last.diameter) }];
+}
 
 /** Removes the points that CamCraft refuses: steps that fold back, and very short segments. */
 function simplify(points: OutlinePoint[]): OutlinePoint[] {
@@ -55,12 +66,14 @@ export function solid(profile: ProfilePoint[]): OutlinePoint[] | undefined {
 	return checkOutline(simplify([line(points[0][0], 0), ...points, line(points.at(-1)![0], 0)]));
 }
 
-/** The shaft from the shoulder to the holder. Vendor files can have profiles with impossible sizes. */
+/** The shaft from the shoulder to the holder. */
 export function shaftProfile(tool: SourceTool, diameter: number, top: number): ProfilePoint[] {
 	const shoulder = Math.max(tool.shoulderLength, tool.fluteLength);
-	const drawn = (isDrawable(tool.shaft) ? tool.shaft : [])
-		.map((point) => ({ z: point.z + shoulder, diameter: point.diameter }))
-		.filter((point) => point.z < top);
+	const shaft = (isDrawable(tool.shaft) ? tool.shaft : []).map((point) => ({
+		...point,
+		z: point.z + shoulder
+	}));
+	const drawn = clip(shaft, top);
 	const end = drawn.at(-1)?.z ?? shoulder;
 	return [...drawn, { z: end, diameter }, { z: Math.max(top, end), diameter }];
 }

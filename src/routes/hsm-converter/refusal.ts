@@ -85,8 +85,12 @@ function formRefusal(tool: CamcraftTool): string | undefined {
 
 /** The first CamCraft rule that the tool breaks. One refused tool makes CamCraft refuse the file. */
 export function refusal(tool: CamcraftTool): string | undefined {
-	if (Object.values(tool).some((value) => typeof value === 'number' && value < 0))
-		return 'The tool has a negative size.';
+	if (
+		Object.values(tool).some(
+			(value) => typeof value === 'number' && !(value >= 0 && value < Infinity)
+		)
+	)
+		return 'The tool has a negative or infinite size.';
 	if (!(tool.diameter > 0 && tool.diameter <= MAX_DIAMETER)) return 'The diameter is missing.';
 	if (tool.flute_len <= 0) return 'The flute length is missing.';
 	if (tool.corner_r > tool.diameter / 2) return 'The corner radius is larger than the tool radius.';

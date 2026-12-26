@@ -208,7 +208,8 @@ describe('Incomplete or incorrect tools', () => {
 	it.each([
 		['speed', { n: 0 }],
 		['feed', { v_f: 0, v_f_plunge: 0 }],
-		['positive speed', { n: -9000 }]
+		['positive speed', { n: -9000 }],
+		['finite speed', { n: 1e308 }]
 	])('warns when the source has no %s', (_, preset) => {
 		const [tool] = convertFusion(withPreset(preset));
 		expect(tool.warnings).toEqual([
@@ -278,6 +279,37 @@ describe('Incomplete or incorrect tools', () => {
 		const [tool] = convertFusion({ holder: { unit: 'millimeters', segments } });
 		expect(tool.entry?.definition.body).toBeUndefined();
 		expect(tool.warnings).toEqual(['The holder outline is not valid, so it is not included.']);
+	});
+
+	it('warns when the only preset is for a material that CamCraft does not have', () => {
+		const [tool] = convertFusion(withPreset({ name: 'Titanium - Roughing' }));
+		expect(tool.warnings).toEqual(['No preset is for this stock. Check the speed and feed.']);
+	});
+
+	it('leaves out a holder that starts below its own nose', () => {
+		const [tool] = readLibrary(strToU8(demo));
+		const profile = [
+			{ z: -50, diameter: 30 },
+			{ z: 40, diameter: 30 }
+		];
+		const [converted] = convertLibrary([{ ...tool, holder: { name: 'ER20', profile } }], STOCK);
+		expect(converted.entry?.definition.body).toBeUndefined();
+		expect(converted.warnings).toEqual(['The holder outline is not valid, so it is not included.']);
+	});
+
+	it.each([
+		['ends at the holder', 10, 10],
+		['continues into the holder', 20, 7]
+	])('keeps the taper of a shaft that %s', (_, height, diameterAtHolder) => {
+		const [tool] = convertFusion({
+			geometry: { DC: 4, LCF: 5, LB: 15, OAL: 15, SFDM: 10, NOF: 2 },
+			shaft: { segments: [{ height, 'lower-diameter': 4, 'upper-diameter': 10 }] }
+		});
+		expect(tool.entry?.definition.cutter?.slice(-3)).toEqual([
+			[5, 2, 0],
+			[15, diameterAtHolder / 2, 0],
+			[15, 0, 0]
+		]);
 	});
 
 	it('keeps a plasma cutter that has no presets', () => {

@@ -1,6 +1,6 @@
 import type { CamcraftTool, CuttingRow, LibraryEntry, ToolKind } from './camcraft-tool.js';
 import { STOCK_MATERIALS } from './materials.js';
-import { neckedCutter, round, shaftProfile, solid } from './outline.js';
+import { isDrawable, neckedCutter, round, shaftProfile, solid } from './outline.js';
 import { dovetailNeckRadius, refusal } from './refusal.js';
 import { SHAPES, type Shape } from './shapes.js';
 import type { CuttingData, ProfilePoint, SourceTool } from './source-tool.js';
@@ -14,6 +14,8 @@ export interface ConvertedTool {
 }
 
 const DEFAULT_HOLDER_NAME = 'Holder';
+const INVALID_HOLDER = 'The holder outline is not valid, so it is not included.';
+const GENERIC_PRESET = /^(default( preset)?)?$/i;
 const NOT_SET = 1;
 const MAX_FLUTES = 32;
 const MAX_TOOL_NUMBER = 99_999;
@@ -40,12 +42,17 @@ const UNUSED_KINDS = new Map<ToolKind, string>([
 	['center_drill', 'CamCraft has no operation for center drills yet.']
 ]);
 
+function usable(value: number): number {
+	const rounded = round(value);
+	return Number.isFinite(rounded) && rounded > 0 ? rounded : 0;
+}
+
 function speeds(tool: SourceTool, cutting: CuttingData): { rpm: number; feed: number } {
 	const isTap = tool.type.startsWith('tap');
 	const feed = HOLE_TYPES.has(tool.type)
 		? cutting.plungeFeed || cutting.feed || (isTap ? cutting.rpm * tool.pitch : 0)
 		: cutting.feed || cutting.plungeFeed;
-	return { rpm: round(cutting.rpm), feed: round(feed) };
+	return { rpm: usable(cutting.rpm), feed: usable(feed) };
 }
 
 function cuttingRows(tool: SourceTool): CuttingRow[] {
@@ -82,8 +89,16 @@ function toolName(tool: SourceTool): string {
 	);
 }
 
-const hasUsableHolder = (tool: SourceTool, definition: CamcraftTool) =>
-	!!tool.holder?.profile.length && tool.bodyLength >= definition.flute_len;
+/** The holder above the exposed tool length. */
+const placedHolder = (tool: SourceTool): ProfilePoint[] =>
+	(tool.holder?.profile ?? []).map((point) => ({ ...point, z: point.z + tool.bodyLength }));
+
+function holderProblem(tool: SourceTool, definition: CamcraftTool): string | undefined {
+	if (!tool.holder?.profile.length) return undefined;
+	if (tool.bodyLength < definition.flute_len)
+		return 'The holder overlaps the flutes, so it is not included.';
+	return isDrawable(tool.holder.profile) && solid(placedHolder(tool)) ? undefined : INVALID_HOLDER;
+}
 
 /** The neck of an undercut cutter ends where its shaft becomes wider. */
 function splitNeck(tool: SourceTool, shaft: ProfilePoint[]) {
@@ -153,33 +168,26 @@ function applyBody(definition: CamcraftTool, name: string, profile: ProfilePoint
 
 function build(tool: SourceTool, shape: Shape, stock: string): CamcraftTool {
 	const definition = baseDefinition(tool, shape, stock);
-	const holder = hasUsableHolder(tool, definition) ? tool.holder : undefined;
-	const stickout = holder ? tool.bodyLength : Math.max(tool.overallLength, tool.bodyLength);
+	const holder = holderProblem(tool, definition) ? [] : placedHolder(tool);
+	const stickout = holder.length ? tool.bodyLength : Math.max(tool.overallLength, tool.bodyLength);
 	definition.shank_len = round(Math.max(stickout - definition.flute_len, 0));
 	const shaft = shaftProfile(tool, definition.shank_d, stickout);
 	const upperShaft = UNDERCUT_KINDS.has(shape.kind) ? applyNeck(definition, tool, shaft) : [];
 	if (NECKED_KINDS.has(shape.kind)) definition.cutter = neckedCutter(definition, tool, shaft);
-	const holderProfile = (holder?.profile ?? []).map((point) => ({
-		...point,
-		z: point.z + stickout
-	}));
-	applyBody(definition, holder?.name ?? '', [...upperShaft, ...holderProfile]);
+	applyBody(definition, tool.holder?.name ?? '', [...upperShaft, ...holder]);
 	return definition;
 }
 
 function warningsFor(tool: SourceTool, definition: CamcraftTool): string[] {
-	const { rpm, feed, kind, tip_form, cutter_hand, body, cutting_data, material_group } = definition;
+	const { rpm, feed, kind, tip_form, cutter_hand, cutting_data, material_group } = definition;
 	const hasSpeeds = kind === 'probe' || (feed > NOT_SET && (rpm > NOT_SET || kind === 'torch'));
-	const isForOtherStock =
-		cutting_data && !cutting_data.some(({ material }) => material === material_group);
+	const hasStockPreset = cutting_data?.some(({ material }) => material === material_group);
+	const hasOtherPreset = tool.presets.some(({ name }) => !GENERIC_PRESET.test(name));
 	return [
 		!hasSpeeds && 'The source has no usable speed or feed. Set them in CamCraft.',
-		isForOtherStock && 'No preset is for this stock. Check the speed and feed.',
-		tool.holder?.profile.length && !hasUsableHolder(tool, definition)
-			? 'The holder overlaps the flutes, so it is not included.'
-			: hasUsableHolder(tool, definition) &&
-				!body &&
-				'The holder outline is not valid, so it is not included.',
+		!hasStockPreset && hasOtherPreset && 'No preset is for this stock. Check the speed and feed.',
+		holderProblem(tool, definition) ??
+			(tool.holder?.profile.length && !definition.body && INVALID_HOLDER),
 		UNUSED_KINDS.get(kind),
 		tip_form && 'CamCraft has no operation for flat or ball taper tips yet.',
 		cutter_hand && 'The source states a left-hand spindle direction (M4).'

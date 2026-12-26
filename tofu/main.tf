@@ -67,9 +67,28 @@ resource "cloudflare_workers_custom_domain" "tools" {
   depends_on = [cloudflare_workers_deployment.tools]
 }
 
+import {
+  to = cloudflare_dns_record.kvm
+  id = "${local.zone_id}/1e998acb1ac579731cd445742339bf28"
+}
+
+resource "cloudflare_dns_record" "kvm" {
+  zone_id = local.zone_id
+  name    = "kvm.bwees.io"
+  type    = "CNAME"
+  content = local.hostname
+  proxied = true
+  ttl     = 1
+}
+
+import {
+  to = cloudflare_ruleset.redirects
+  id = "zones/${local.zone_id}/60a14e2a2d524264b4c1f3ae2d8de980"
+}
+
 resource "cloudflare_ruleset" "redirects" {
   zone_id = local.zone_id
-  name    = "Redirects"
+  name    = "default"
   kind    = "zone"
   phase   = "http_request_dynamic_redirect"
 
@@ -77,7 +96,7 @@ resource "cloudflare_ruleset" "redirects" {
     {
       ref         = "kvm"
       description = "Openterface KVM is a tool now"
-      expression  = "http.host eq \"kvm.bwees.io\""
+      expression  = "http.host eq \"${cloudflare_dns_record.kvm.name}\""
       action      = "redirect"
       action_parameters = {
         from_value = {

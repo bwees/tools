@@ -51,6 +51,6 @@ Other tasks: `format`, `lint`, `check`, `test`, `build`, `preview`.
 
 To run `tofu` locally, do `mise run build` first, and make `tofu/.env`. GitHub Actions has the same values as repository secrets.
 
-- `CLOUDFLARE_API_TOKEN`: token from the "Edit Cloudflare Workers" template, for the `bwees.io` zone. Add Single Redirect:Edit for that zone
+- `CLOUDFLARE_API_TOKEN`: token from the "Edit Cloudflare Workers" template, for the `bwees.io` zone. Add DNS:Edit and Single Redirect:Edit for that zone
 - `AWS_ACCESS_KEY_ID`: ID of that token, for the state in the R2 bucket `tools-tofu-state`
 - `AWS_SECRET_ACCESS_KEY`: SHA-256 hash of that token

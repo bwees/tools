@@ -44,11 +44,11 @@ Other tasks: `format`, `lint`, `check`, `test`, `build`, `preview`.
 
 ## Deployment
 
-- GitHub Actions deploys `main` to production, and each pull request to a preview. A comment on the pull request links to the tools that it changes.
-- `cloudflare.config.ts` has the Worker, its settings, and its bindings.
-- `tofu/` has the domain. GitHub Actions applies it after each production deploy, because a domain needs a Worker with a deployment.
+- `tofu/` deploys the build: the Worker, its version, and the domain. GitHub Actions builds and applies `main`.
+- Each pull request gets a preview from `cf`. A comment on the pull request links to the tools that it changes.
+- `cloudflare.config.ts` has the Worker settings. The build writes them to a file that `tofu/` reads. Add a binding there and in `tofu/main.tf`.
 
-To run `tofu` locally in `tofu/`, make `tofu/.env`. GitHub Actions has the same values as repository secrets.
+To run `tofu` locally, do `mise run build` first, and make `tofu/.env`. GitHub Actions has the same values as repository secrets.
 
 - `CLOUDFLARE_API_TOKEN`: token from the "Edit Cloudflare Workers" template, for the `bwees.io` zone
 - `AWS_ACCESS_KEY_ID`: ID of that token, for the state in the R2 bucket `tools-tofu-state`

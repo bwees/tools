@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tool-library xmlns="http://www.hsmworks.com/xml/2004/cnc/tool-library" version="1.0">
+	<tool type="flat end mill" unit="inches" version="1.5">
+		<description>1/4&quot; end mill</description>
+		<nc number="1"/>
+		<material name="carbide"/>
+		<body diameter="0.25" flute-length="0.75" shoulder-length="0.75" shaft-diameter="0.25" body-length="1.25" overall-length="2.5" number-of-flutes="3"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="10000" cutting-feedrate="60" plunge-feedrate="20"/>
+		<presets><preset name="Aluminum - Roughing" tool_spindleSpeed="12000" tool_feedCutting="1828.8" tool_feedPlunge="609.6"/><preset name="Stainless Steel" tool_spindleSpeed="4000" tool_feedCutting="406.4" tool_feedPlunge="127"/><preset name="Titanium" tool_spindleSpeed="2500" tool_feedCutting="254" tool_feedPlunge="76.2"/></presets>
+	</tool>
+	<tool type="ball end mill" unit="inches" version="1.5">
+		<description>1/16&quot; ball end mill</description>
+		<nc number="2"/>
+		<material name="carbide"/>
+		<body diameter="0.0625" flute-length="0.125" shoulder-length="0.1875" shaft-diameter="0.125" body-length="0.75" overall-length="1.5" number-of-flutes="2" corner-radius="0.03125"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="18000" cutting-feedrate="20" plunge-feedrate="8"/>
+	</tool>
+	<tool type="bull nose end mill" unit="inches" version="1.5">
+		<description>1/2&quot; bull nose, 0.03&quot; radius</description>
+		<nc number="3"/>
+		<material name="carbide"/>
+		<body diameter="0.5" flute-length="1" shoulder-length="1" shaft-diameter="0.5" body-length="1.75" overall-length="3" number-of-flutes="4" corner-radius="0.03"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="8000" cutting-feedrate="80" plunge-feedrate="25"/>
+	</tool>
+	<tool type="chamfer mill" unit="inches" version="1.5">
+		<description>90° chamfer mill</description>
+		<nc number="4"/>
+		<material name="carbide"/>
+		<body diameter="0.375" flute-length="0.25" shoulder-length="0.5" shaft-diameter="0.375" body-length="1.25" overall-length="2.5" number-of-flutes="4" taper-angle="45" tip-diameter="0"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="9000" cutting-feedrate="40" plunge-feedrate="15"/>
+	</tool>
+	<tool type="radius mill" unit="inches" version="1.5">
+		<description>1/8&quot; corner radius mill</description>
+		<nc number="5"/>
+		<material name="carbide"/>
+		<body diameter="0.125" flute-length="0.25" shoulder-length="0.25" shaft-diameter="0.375" body-length="1.25" overall-length="2.5" number-of-flutes="4" corner-radius="0.125"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="6000" cutting-feedrate="20" plunge-feedrate="8"/>
+	</tool>
+	<tool type="drill" unit="inches" version="1.5">
+		<description>#7 drill</description>
+		<nc number="6"/>
+		<material name="hss"/>
+		<body diameter="0.201" flute-length="1.5" shoulder-length="1.6" shaft-diameter="0.201" body-length="2" overall-length="3.25" number-of-flutes="2" taper-angle="118"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="5000" cutting-feedrate="0" plunge-feedrate="15"/>
+	</tool>
+	<tool type="tap right hand" unit="inches" version="1.5">
+		<description>1/4-20 tap</description>
+		<nc number="7"/>
+		<material name="hss"/>
+		<body diameter="0.25" flute-length="0.5" shoulder-length="1" shaft-diameter="0.25" body-length="1.5" overall-length="2.5" number-of-flutes="3" thread-pitch="0.05"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="500" cutting-feedrate="0" plunge-feedrate="0"/>
+	</tool>
+	<tool type="flat end mill" unit="millimeters" version="1.5">
+		<description>6 mm end mill, left-hand</description>
+		<nc number="8"/>
+		<material name="carbide"/>
+		<body diameter="6" flute-length="13" shoulder-length="13" shaft-diameter="6" body-length="25" overall-length="57" number-of-flutes="2"/>
+		<motion clockwise="no" feed-mode="per-minute" spindle-rpm="12000" cutting-feedrate="900" plunge-feedrate="300"/>
+	</tool>
+	<tool type="dovetail mill" unit="inches" version="1.5">
+		<description>60° dovetail mill</description>
+		<nc number="9"/>
+		<material name="carbide"/>
+		<body diameter="0.5" flute-length="0.2" shoulder-length="0.2" shaft-diameter="0.5" body-length="1.25" overall-length="2.5" number-of-flutes="4" taper-angle="30" shoulder-diameter="0.25"/>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="4000" cutting-feedrate="12" plunge-feedrate="5"/>
+	</tool>
+	<tool type="circle segment lens" unit="inches" version="1.5">
+		<description>Lens mill</description>
+		<nc number="10"/>
+		<material name="carbide"/>
+		<body diameter="0.5" flute-length="0.25" shoulder-length="0.25" shaft-diameter="0.25" body-length="1.25" overall-length="3" number-of-flutes="3" corner-radius="1.25"/>
+		<holder description="ER20 holder"><section diameter="1.1" length="0"/><section diameter="1.34" length="0.2"/><section diameter="1.34" length="1"/><section diameter="1.75" length="0"/><section diameter="1.75" length="0.5"/></holder>
+		<motion clockwise="yes" feed-mode="per-minute" spindle-rpm="8000" cutting-feedrate="40" plunge-feedrate="20"/>
+	</tool>
+</tool-library>

@@ -4,6 +4,7 @@ export type Tool = {
 	name: string;
 	description: string;
 	icon: Component;
+	fullPage?: boolean;
 };
 
 export type ToolEntry = Tool & { slug: string };

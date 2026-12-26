@@ -28,6 +28,7 @@ export default {
 
 - Keep the components, logic, and tests of a tool in its folder. Put shared code in `src/lib/`.
 - The layout supplies the header, the `h1`, and the page title.
+- To use the full window without margins, put `fullPage: true` in `tool.ts`.
 - Pages are prerendered and do not use the Worker. To render a page on the Worker, put `export const prerender = false` in its `+page.server.ts`.
 - For work on the Worker, add an endpoint such as `src/routes/<slug>/api/+server.ts`.
 - To add a shadcn component, run `pnpm dlx shadcn-svelte@latest add <name>`.

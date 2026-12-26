@@ -4,6 +4,7 @@ import type { ProfilePoint, SourceTool } from './source-tool.js';
 const MAX_POINTS = 64;
 const MAX_RADIUS = 500;
 const MAX_HEIGHT = 2000;
+const MIN_HEIGHT = 1e-5;
 const MIN_SEGMENT = 0.0101;
 const SAME_HEIGHT = 1e-9;
 const PRECISION = 1e6;
@@ -54,6 +55,7 @@ function checkOutline(outline: OutlinePoint[]): OutlinePoint[] | undefined {
 	const inner = outline.slice(1, -1);
 	const isValid =
 		inner.length > 0 &&
+		inner.at(-1)![0] - inner[0][0] >= MIN_HEIGHT &&
 		outline.length <= MAX_POINTS &&
 		inner.every(([z, r]) => r > 0 && r <= MAX_RADIUS && z <= MAX_HEIGHT);
 	return isValid ? outline : undefined;
@@ -89,6 +91,13 @@ function tip(tool: CamcraftTool): OutlinePoint[] {
 	return flat > 0 ? [line(0, 0), ...corner] : corner;
 }
 
+/** CamCraft refuses very short segments, so a tip that has one cannot be drawn. */
+const isLongEnough = (points: OutlinePoint[]) =>
+	points.slice(1).every(([z, r], index) => {
+		const length = Math.hypot(z - points[index][0], r - points[index][1]);
+		return length === 0 || length >= MIN_SEGMENT;
+	});
+
 /** Draws a mill whose neck is thinner than its shank. Without it, CamCraft reads one full shank. */
 export function neckedCutter(
 	tool: CamcraftTool,
@@ -109,14 +118,8 @@ export function neckedCutter(
 		diameter: Math.min(point.diameter, tool.shank_d)
 	}));
 	const isNecked = profile.some((point) => tool.shank_d - point.diameter > MIN_SEGMENT);
-	const hasDrawableTip =
-		tool.corner_r === 0 || (tool.corner_r >= MIN_SEGMENT && tool.corner_r <= tool.flute_len);
-	if (!isNecked || !hasDrawableTip) return undefined;
-	const outline = simplify([
-		...tip(tool),
-		line(tool.flute_len, tool.diameter / 2),
-		...toOutline(profile),
-		line(top, 0)
-	]);
+	const cuttingEdge = [...tip(tool), line(tool.flute_len, tool.diameter / 2)];
+	if (!isNecked || tool.flute_len < tool.corner_r || !isLongEnough(cuttingEdge)) return undefined;
+	const outline = simplify([...cuttingEdge, ...toOutline(profile), line(top, 0)]);
 	return checkOutline(outline);
 }

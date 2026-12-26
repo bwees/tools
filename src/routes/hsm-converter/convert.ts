@@ -56,8 +56,9 @@ function speeds(tool: SourceTool, cutting: CuttingData): { rpm: number; feed: nu
 }
 
 function cuttingRows(tool: SourceTool): CuttingRow[] {
-	return STOCK_MATERIALS.flatMap(({ word, presetName }) => {
-		const preset = tool.presets.find(({ name }) => presetName.test(name));
+	return STOCK_MATERIALS.flatMap(({ word, alloy, presetName }) => {
+		const presets = tool.presets.filter(({ name }) => presetName.test(name));
+		const preset = presets.find(({ name }) => alloy && name.includes(alloy)) ?? presets[0];
 		const row = preset && { material: word, ...speeds(tool, preset) };
 		return row && row.rpm > 0 && row.feed > 0 ? [row] : [];
 	});
@@ -124,8 +125,8 @@ function baseDefinition(tool: SourceTool, shape: Shape, stock: string): Camcraft
 		holder_d: 0,
 		holder_len: 0,
 		material_group: stock,
-		rpm: Math.max(running.rpm, NOT_SET),
-		feed: Math.max(running.feed, NOT_SET),
+		rpm: running.rpm || NOT_SET,
+		feed: running.feed || NOT_SET,
 		tool_material: toolMaterial(tool.material),
 		flutes: wholeNumber(tool.flutes, MAX_FLUTES),
 		cutter_hand: tool.leftHand && !tool.type.startsWith('tap') ? 'left' : undefined,
@@ -180,7 +181,7 @@ function build(tool: SourceTool, shape: Shape, stock: string): CamcraftTool {
 
 function warningsFor(tool: SourceTool, definition: CamcraftTool): string[] {
 	const { rpm, feed, kind, tip_form, cutter_hand, cutting_data, material_group } = definition;
-	const hasSpeeds = kind === 'probe' || (feed > NOT_SET && (rpm > NOT_SET || kind === 'torch'));
+	const hasSpeeds = kind === 'probe' || (feed !== NOT_SET && (rpm > NOT_SET || kind === 'torch'));
 	const hasStockPreset = cutting_data?.some(({ material }) => material === material_group);
 	const hasOtherPreset = tool.presets.some(({ name }) => !GENERIC_PRESET.test(name));
 	return [

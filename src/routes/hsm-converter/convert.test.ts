@@ -274,11 +274,34 @@ describe('Incomplete or incorrect tools', () => {
 		expect(tool.entry?.definition.vendor).toBe('😀'.repeat(80));
 	});
 
-	it('leaves out a holder that is larger than CamCraft accepts', () => {
-		const segments = [{ height: 3000, 'lower-diameter': 50, 'upper-diameter': 50 }];
+	it.each([3000, 0.000001])('leaves out a holder with a height of %d mm', (height) => {
+		const segments = [{ height, 'lower-diameter': 20, 'upper-diameter': 30 }];
 		const [tool] = convertFusion({ holder: { unit: 'millimeters', segments } });
 		expect(tool.entry?.definition.body).toBeUndefined();
 		expect(tool.warnings).toEqual(['The holder outline is not valid, so it is not included.']);
+	});
+
+	it('keeps a feed below 1 mm/min', () => {
+		const [tool] = convertFusion(withPreset({ v_f: 0.2 }));
+		expect(tool.entry?.definition.feed).toBe(0.2);
+		expect(tool.warnings).toEqual([]);
+	});
+
+	it.each([
+		[['Aluminum Bronze', 'Aluminum'], 2],
+		[['Aluminum 7075', '6061 - Roughing'], 2],
+		[['Aluminum Bronze'], undefined]
+	])('selects the best aluminum preset from %j', (names, expected) => {
+		const presets = names.map((name, index) => ({ ...PRESET, name, n: index + 1 }));
+		const [tool] = convertFusion({ 'start-values': { presets } });
+		expect(tool.entry?.definition.cutting_data?.[0].rpm).toBe(expected);
+	});
+
+	it('draws no cutter when the tip is too small for CamCraft', () => {
+		const [tool] = convertFusion({
+			geometry: { DC: 0.015, LCF: 0.05, OAL: 30, SFDM: 3, 'shoulder-length': 1 }
+		});
+		expect(tool.entry?.definition).toMatchObject({ diameter: 0.015, cutter: undefined });
 	});
 
 	it('warns when the only preset is for a material that CamCraft does not have', () => {

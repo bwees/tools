@@ -66,3 +66,25 @@ resource "cloudflare_workers_custom_domain" "tools" {
 
   depends_on = [cloudflare_workers_deployment.tools]
 }
+
+resource "cloudflare_ruleset" "redirects" {
+  zone_id = local.zone_id
+  name    = "Redirects"
+  kind    = "zone"
+  phase   = "http_request_dynamic_redirect"
+
+  rules = [
+    {
+      ref         = "kvm"
+      description = "Openterface KVM is a tool now"
+      expression  = "http.host eq \"kvm.bwees.io\""
+      action      = "redirect"
+      action_parameters = {
+        from_value = {
+          status_code = 301
+          target_url  = { value = "https://${local.hostname}/kvm" }
+        }
+      }
+    }
+  ]
+}

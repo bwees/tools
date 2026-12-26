@@ -1,0 +1,36 @@
+[tools]
+node = "24"
+pnpm = "12"
+opentofu = "1.13.13"
+
+[env]
+_.source = "scripts/dev-env.sh"
+
+[tasks.install]
+run = "pnpm install"
+
+[tasks."setup:workerd"]
+description = "NixOS only: make a copy of workerd that runs on this machine"
+run = "scripts/patch-workerd.sh"
+
+[tasks.dev]
+run = "pnpm vite dev"
+
+[tasks.build]
+run = "pnpm vite build"
+
+[tasks.preview]
+depends = ["build"]
+run = "pnpm vite preview"
+
+[tasks.format]
+run = "pnpm prettier --write ."
+
+[tasks.lint]
+run = ["pnpm prettier --check .", "pnpm eslint ."]
+
+[tasks.check]
+run = ["pnpm svelte-kit sync", "pnpm svelte-check --tsconfig ./tsconfig.json"]
+
+[tasks.test]
+run = "pnpm vitest --run"

@@ -1,0 +1,40 @@
+{
+	"name": "tools",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"prepare": "svelte-kit sync || echo ''"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261210.1",
+		"@eslint/js": "^10.0.1",
+		"@lucide/svelte": "^1.91.0",
+		"@sveltejs/adapter-cloudflare": "^10.0.0",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@tailwindcss/vite": "^4.3.5",
+		"bits-ui": "^2.24.1",
+		"cf": "^1.1.0",
+		"clsx": "^2.1.1",
+		"eslint": "^10.17.0",
+		"eslint-plugin-svelte": "^3.15.2",
+		"globals": "^17.15.1",
+		"prettier": "^3.8.1",
+		"prettier-plugin-svelte": "^4.2.0",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"tailwind-merge": "^3.7.3",
+		"tailwind-variants": "^4.1.0",
+		"tailwindcss": "^4.3.5",
+		"tw-animate-css": "^1.4.0",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.57.0",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.0",
+		"wrangler": "^4.173.1"
+	}
+}

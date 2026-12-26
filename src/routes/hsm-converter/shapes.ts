@@ -10,7 +10,7 @@ const BALL_TIP_TOLERANCE = 0.01;
 const TORCH_LENGTH = 10;
 
 function taper(tool: SourceTool, angle: number): Shape {
-	if (tool.tipDiameter <= 0) return { kind: 'taper', tip_angle: angle };
+	if (round(tool.tipDiameter) <= 0) return { kind: 'taper', tip_angle: angle };
 	return {
 		kind: 'taper',
 		tip_angle: angle,
@@ -67,6 +67,12 @@ function threadMill(tool: SourceTool): Shape {
 	};
 }
 
+/** CamCraft needs a ball radius that is exactly half of the diameter, also after rounding. */
+function ball(tool: SourceTool) {
+	const radius = round(tool.diameter / 2);
+	return { corner_r: radius, diameter: 2 * radius };
+}
+
 const flatOrBullNose = (tool: SourceTool): Shape =>
 	tool.cornerRadius > 0 ? { kind: 'bull_nose', corner_r: tool.cornerRadius } : { kind: 'end_mill' };
 
@@ -77,44 +83,46 @@ const tap = (tool: SourceTool, thread_hand?: 'left'): Shape => ({
 });
 
 /** The CamCraft shape for each HSM and Fusion tool type. */
-export const SHAPES: Record<string, (tool: SourceTool) => Shape> = {
-	'flat end mill': () => ({ kind: 'end_mill' }),
-	'ball end mill': (tool) => ({ kind: 'ball_nose', corner_r: tool.diameter / 2 }),
-	'bull nose end mill': flatOrBullNose,
-	'face mill': flatOrBullNose,
-	'chamfer mill': (tool) => taper(tool, 2 * tool.flankAngle),
-	'counter sink': (tool) => taper(tool, tool.pointAngle),
-	'tapered mill': taperedMill,
-	'radius mill': radiusMill,
-	'slot mill': (tool) => ({ kind: 't_slot', corner_r: tool.cornerRadius }),
-	'dovetail mill': (tool) => ({
-		kind: 'dovetail',
-		corner_r: tool.cornerRadius,
-		tip_angle: 90 - tool.flankAngle
-	}),
-	'lollipop mill': (tool) => ({ kind: 'lollipop', corner_r: tool.diameter / 2 }),
-	'thread mill': threadMill,
-	drill: (tool) => ({ kind: 'drill', tip_angle: tool.pointAngle }),
-	'spot drill': (tool) => ({ kind: 'spot_drill', tip_angle: tool.pointAngle }),
-	'center drill': (tool) => ({
-		kind: 'center_drill',
-		tip_angle: tool.coneAngle,
-		tip_diameter: tool.tipDiameter,
-		width: tool.tipLength
-	}),
-	'counter bore': () => ({ kind: 'counterbore' }),
-	reamer: () => ({ kind: 'reamer' }),
-	'boring bar': () => ({ kind: 'bore' }),
-	'tap right hand': (tool) => tap(tool),
-	'tap left hand': (tool) => tap(tool, 'left'),
-	'plasma cutter': (tool) => ({
-		kind: 'torch',
-		rpm: 0,
-		flute_len: tool.fluteLength || TORCH_LENGTH
-	}),
-	probe: (tool) => ({
-		kind: 'probe',
-		corner_r: tool.diameter / 2,
-		flute_len: tool.fluteLength || tool.bodyLength
+export const SHAPES = new Map<string, (tool: SourceTool) => Shape>(
+	Object.entries<(tool: SourceTool) => Shape>({
+		'flat end mill': () => ({ kind: 'end_mill' }),
+		'ball end mill': (tool) => ({ kind: 'ball_nose', ...ball(tool) }),
+		'bull nose end mill': flatOrBullNose,
+		'face mill': flatOrBullNose,
+		'chamfer mill': (tool) => taper(tool, 2 * tool.flankAngle),
+		'counter sink': (tool) => taper(tool, tool.pointAngle),
+		'tapered mill': taperedMill,
+		'radius mill': radiusMill,
+		'slot mill': (tool) => ({ kind: 't_slot', corner_r: tool.cornerRadius }),
+		'dovetail mill': (tool) => ({
+			kind: 'dovetail',
+			corner_r: tool.cornerRadius,
+			tip_angle: 90 - tool.flankAngle
+		}),
+		'lollipop mill': (tool) => ({ kind: 'lollipop', ...ball(tool) }),
+		'thread mill': threadMill,
+		drill: (tool) => ({ kind: 'drill', tip_angle: tool.pointAngle }),
+		'spot drill': (tool) => ({ kind: 'spot_drill', tip_angle: tool.pointAngle }),
+		'center drill': (tool) => ({
+			kind: 'center_drill',
+			tip_angle: tool.coneAngle,
+			tip_diameter: tool.tipDiameter,
+			width: tool.tipLength
+		}),
+		'counter bore': () => ({ kind: 'counterbore' }),
+		reamer: () => ({ kind: 'reamer' }),
+		'boring bar': () => ({ kind: 'bore' }),
+		'tap right hand': (tool) => tap(tool),
+		'tap left hand': (tool) => tap(tool, 'left'),
+		'plasma cutter': (tool) => ({
+			kind: 'torch',
+			rpm: 0,
+			flute_len: tool.fluteLength || TORCH_LENGTH
+		}),
+		probe: (tool) => ({
+			kind: 'probe',
+			...ball(tool),
+			flute_len: tool.fluteLength || tool.bodyLength
+		})
 	})
-};
+);

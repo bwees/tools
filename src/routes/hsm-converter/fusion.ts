@@ -29,6 +29,30 @@ const cuttingSchema = z.object({
 	pierceTime: number
 });
 
+const geometrySchema = z.object({
+	HAND: z.boolean().catch(true),
+	DC: number,
+	CW: number,
+	RE: number,
+	LCF: number,
+	LB: number,
+	OAL: number,
+	SFDM: number,
+	NOF: number,
+	NT: number,
+	TP: number,
+	TPN: number,
+	TPX: number,
+	SIG: number,
+	TA: number,
+	'shoulder-length': number,
+	'shoulder-diameter': number,
+	'thread-profile-angle': number,
+	'tip-diameter': number,
+	'tip-length': number
+});
+const NO_GEOMETRY = geometrySchema.parse({});
+
 const toolSchema = z.object({
 	type: text,
 	unit: text,
@@ -37,30 +61,7 @@ const toolSchema = z.object({
 	'product-id': text,
 	BMC: text,
 	'post-process': z.object({ number, comment: text }).catch({ number: 0, comment: '' }),
-	geometry: z
-		.object({
-			HAND: z.boolean().catch(true),
-			DC: number,
-			CW: number,
-			RE: number,
-			LCF: number,
-			LB: number,
-			OAL: number,
-			SFDM: number,
-			NOF: number,
-			NT: number,
-			TP: number,
-			TPN: number,
-			TPX: number,
-			SIG: number,
-			TA: number,
-			'shoulder-length': number,
-			'shoulder-diameter': number,
-			'thread-profile-angle': number,
-			'tip-diameter': number,
-			'tip-length': number
-		})
-		.optional(),
+	geometry: geometrySchema.optional(),
 	shaft: z.object({ segments }).optional().catch(undefined),
 	holder: z.object({ description: text, unit: text, segments }).optional().catch(undefined),
 	'start-values': z
@@ -106,8 +107,8 @@ function toTorches(torch: SourceTool, presets: FusionPreset[], scale: number): S
 }
 
 function toSourceTool(tool: FusionTool): SourceTool[] {
-	const { geometry, holder } = tool;
-	if (!geometry || tool.type === HOLDER_TYPE) return [];
+	const { geometry = NO_GEOMETRY, holder } = tool;
+	if (tool.type === HOLDER_TYPE) return [];
 	const scale = unitScale(tool.unit);
 	const legacyPreset = tool['start-values']['*'];
 	const fusionPresets = tool['start-values'].presets ?? (legacyPreset ? [legacyPreset] : []);
@@ -155,7 +156,8 @@ function toSourceTool(tool: FusionTool): SourceTool[] {
 		},
 		presets
 	};
-	return tool.type === PLASMA_TYPE ? toTorches(source, fusionPresets, scale) : [source];
+	const hasTorches = tool.type === PLASMA_TYPE && fusionPresets.length > 0;
+	return hasTorches ? toTorches(source, fusionPresets, scale) : [source];
 }
 
 export function readFusion(json: string): SourceTool[] {

@@ -16,6 +16,7 @@ export interface ConvertedTool {
 const DEFAULT_HOLDER_NAME = 'Holder';
 const NOT_SET = 1;
 const MAX_FLUTES = 32;
+const MAX_TOOL_NUMBER = 99_999;
 const MAX_SHORT_TEXT = 80;
 const MAX_NOTES = 500;
 const NECK_STEP = 0.01;
@@ -34,7 +35,6 @@ const HOLE_TYPES = new Set([
 ]);
 const UNDERCUT_KINDS = new Set<ToolKind>(['t_slot', 'dovetail', 'lollipop']);
 const NECKED_KINDS = new Set<ToolKind>(['end_mill', 'ball_nose', 'bull_nose']);
-const SPINDLE_FREE_KINDS = new Set<ToolKind>(['torch', 'probe']);
 const UNUSED_KINDS = new Map<ToolKind, string>([
 	['form_mill', 'CamCraft has no operation for form mills yet.'],
 	['center_drill', 'CamCraft has no operation for center drills yet.']
@@ -61,27 +61,29 @@ function toolMaterial(name: string): CamcraftTool['tool_material'] {
 	return /hss|cobalt/i.test(name) ? 'hss' : undefined;
 }
 
-function cleanText(value: string, limit: number): string | undefined {
-	return (
-		value
-			.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-			.trim()
-			.slice(0, limit)
-			.trim() || undefined
-	);
+function cleanText(value: string, limit = Infinity): string | undefined {
+	const text = value
+		.toWellFormed()
+		.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+		.trim();
+	return [...text].slice(0, limit).join('').trim() || undefined;
 }
+
+/** CamCraft refuses a file with a count or a number that is not a positive integer. */
+const wholeNumber = (value: number, max: number) =>
+	Number.isInteger(value) && value > 0 && value <= max ? value : undefined;
 
 function toolName(tool: SourceTool): string {
 	const type = tool.type.charAt(0).toUpperCase() + tool.type.slice(1);
 	return (
-		cleanText(tool.name, Infinity) ??
-		cleanText(tool.productId, Infinity) ??
+		cleanText(tool.name) ??
+		cleanText(tool.productId) ??
 		`${type} Ø${Number(tool.diameter.toFixed(3))} mm`
 	);
 }
 
-const hasUsableHolder = (tool: SourceTool) =>
-	!!tool.holder?.profile.length && tool.bodyLength >= tool.fluteLength;
+const hasUsableHolder = (tool: SourceTool, definition: CamcraftTool) =>
+	!!tool.holder?.profile.length && tool.bodyLength >= definition.flute_len;
 
 /** The neck of an undercut cutter ends where its shaft becomes wider. */
 function splitNeck(tool: SourceTool, shaft: ProfilePoint[]) {
@@ -92,12 +94,7 @@ function splitNeck(tool: SourceTool, shaft: ProfilePoint[]) {
 	return { diameter, end: start.z, upper: [start, ...shaft.slice(wider)] };
 }
 
-function baseDefinition(
-	tool: SourceTool,
-	shape: Shape,
-	stock: string,
-	stickout: number
-): CamcraftTool {
+function baseDefinition(tool: SourceTool, shape: Shape, stock: string): CamcraftTool {
 	const rows = cuttingRows(tool);
 	const running = rows.find((row) => row.material === stock) ?? speeds(tool, tool);
 	const definition: CamcraftTool = {
@@ -107,15 +104,15 @@ function baseDefinition(
 		pitch: 0,
 		width: 0,
 		flute_len: tool.fluteLength,
-		shank_d: tool.shaftDiameter || tool.diameter,
+		shank_d: tool.shaftDiameter || (shape.diameter ?? tool.diameter),
 		shank_len: 0,
 		holder_d: 0,
 		holder_len: 0,
 		material_group: stock,
-		rpm: running.rpm || NOT_SET,
-		feed: running.feed || NOT_SET,
+		rpm: Math.max(running.rpm, NOT_SET),
+		feed: Math.max(running.feed, NOT_SET),
 		tool_material: toolMaterial(tool.material),
-		flutes: tool.flutes >= 1 && tool.flutes <= MAX_FLUTES ? tool.flutes : undefined,
+		flutes: wholeNumber(tool.flutes, MAX_FLUTES),
 		cutter_hand: tool.leftHand && !tool.type.startsWith('tap') ? 'left' : undefined,
 		part_number: cleanText(tool.productId, MAX_SHORT_TEXT),
 		vendor: cleanText(tool.vendor, MAX_SHORT_TEXT),
@@ -125,7 +122,6 @@ function baseDefinition(
 	};
 	for (const [key, value] of Object.entries(definition))
 		if (typeof value === 'number') Object.assign(definition, { [key]: round(value) });
-	definition.shank_len = round(Math.max(stickout - definition.flute_len, 0));
 	return definition;
 }
 
@@ -156,10 +152,11 @@ function applyBody(definition: CamcraftTool, name: string, profile: ProfilePoint
 }
 
 function build(tool: SourceTool, shape: Shape, stock: string): CamcraftTool {
-	const holder = hasUsableHolder(tool) ? tool.holder : undefined;
+	const definition = baseDefinition(tool, shape, stock);
+	const holder = hasUsableHolder(tool, definition) ? tool.holder : undefined;
 	const stickout = holder ? tool.bodyLength : Math.max(tool.overallLength, tool.bodyLength);
-	const definition = baseDefinition(tool, shape, stock, stickout);
-	const shaft = shaftProfile(tool, stickout);
+	definition.shank_len = round(Math.max(stickout - definition.flute_len, 0));
+	const shaft = shaftProfile(tool, definition.shank_d, stickout);
 	const upperShaft = UNDERCUT_KINDS.has(shape.kind) ? applyNeck(definition, tool, shaft) : [];
 	if (NECKED_KINDS.has(shape.kind)) definition.cutter = neckedCutter(definition, tool, shaft);
 	const holderProfile = (holder?.profile ?? []).map((point) => ({
@@ -171,13 +168,18 @@ function build(tool: SourceTool, shape: Shape, stock: string): CamcraftTool {
 }
 
 function warningsFor(tool: SourceTool, definition: CamcraftTool): string[] {
-	const { rpm, kind, tip_form, cutter_hand, body } = definition;
-	const hasSpeeds = rpm > NOT_SET || SPINDLE_FREE_KINDS.has(kind);
+	const { rpm, feed, kind, tip_form, cutter_hand, body, cutting_data, material_group } = definition;
+	const hasSpeeds = kind === 'probe' || (feed > NOT_SET && (rpm > NOT_SET || kind === 'torch'));
+	const isForOtherStock =
+		cutting_data && !cutting_data.some(({ material }) => material === material_group);
 	return [
-		!hasSpeeds && 'The source has no usable speed. Set it in CamCraft.',
-		tool.holder?.profile.length && !hasUsableHolder(tool)
+		!hasSpeeds && 'The source has no usable speed or feed. Set them in CamCraft.',
+		isForOtherStock && 'No preset is for this stock. Check the speed and feed.',
+		tool.holder?.profile.length && !hasUsableHolder(tool, definition)
 			? 'The holder overlaps the flutes, so it is not included.'
-			: hasUsableHolder(tool) && !body && 'The holder outline is not valid, so it is not included.',
+			: hasUsableHolder(tool, definition) &&
+				!body &&
+				'The holder outline is not valid, so it is not included.',
 		UNUSED_KINDS.get(kind),
 		tip_form && 'CamCraft has no operation for flat or ball taper tips yet.',
 		cutter_hand && 'The source states a left-hand spindle direction (M4).'
@@ -186,7 +188,7 @@ function warningsFor(tool: SourceTool, definition: CamcraftTool): string[] {
 
 function convertTool(source: SourceTool, stock: string): ConvertedTool {
 	const name = toolName(source);
-	const shape = SHAPES[source.type]?.(source);
+	const shape = SHAPES.get(source.type)?.(source);
 	if (!shape) {
 		const problem = `CamCraft has no match for the type "${source.type}".`;
 		return { source, name, problem, warnings: [] };
@@ -194,12 +196,11 @@ function convertTool(source: SourceTool, stock: string): ConvertedTool {
 	const definition = build(source, shape, stock);
 	const problem = refusal(definition);
 	if (problem) return { source, name, problem, warnings: [] };
-	const number = source.number > 0 ? source.number : undefined;
 	return {
 		source,
 		name,
 		warnings: warningsFor(source, definition),
-		entry: { name, number, definition }
+		entry: { name, number: wholeNumber(source.number, MAX_TOOL_NUMBER), definition }
 	};
 }
 

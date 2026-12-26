@@ -2,6 +2,8 @@ import type { CamcraftTool, OutlinePoint } from './camcraft-tool.js';
 import type { ProfilePoint, SourceTool } from './source-tool.js';
 
 const MAX_POINTS = 64;
+const MAX_RADIUS = 500;
+const MAX_HEIGHT = 2000;
 const MIN_SEGMENT = 0.0101;
 const SAME_HEIGHT = 1e-9;
 const PRECISION = 1e6;
@@ -36,26 +38,31 @@ function simplify(points: OutlinePoint[]): OutlinePoint[] {
 	return kept;
 }
 
+/** CamCraft refuses the file for an outline that breaks these rules. */
+function checkOutline(outline: OutlinePoint[]): OutlinePoint[] | undefined {
+	const inner = outline.slice(1, -1);
+	const isValid =
+		inner.length > 0 &&
+		outline.length <= MAX_POINTS &&
+		inner.every(([z, r]) => r > 0 && r <= MAX_RADIUS && z <= MAX_HEIGHT);
+	return isValid ? outline : undefined;
+}
+
 /** Closes a side profile to the tool axis. */
 export function solid(profile: ProfilePoint[]): OutlinePoint[] | undefined {
 	if (profile.length < 2 || !isDrawable(profile)) return undefined;
 	const points = toOutline(profile);
-	const outline = simplify([line(points[0][0], 0), ...points, line(points.at(-1)![0], 0)]);
-	return outline.length <= MAX_POINTS ? outline : undefined;
+	return checkOutline(simplify([line(points[0][0], 0), ...points, line(points.at(-1)![0], 0)]));
 }
 
 /** The shaft from the shoulder to the holder. Vendor files can have profiles with impossible sizes. */
-export function shaftProfile(tool: SourceTool, top: number): ProfilePoint[] {
+export function shaftProfile(tool: SourceTool, diameter: number, top: number): ProfilePoint[] {
 	const shoulder = Math.max(tool.shoulderLength, tool.fluteLength);
 	const drawn = (isDrawable(tool.shaft) ? tool.shaft : [])
 		.map((point) => ({ z: point.z + shoulder, diameter: point.diameter }))
 		.filter((point) => point.z < top);
 	const end = drawn.at(-1)?.z ?? shoulder;
-	return [
-		...drawn,
-		{ z: end, diameter: tool.shaftDiameter },
-		{ z: Math.max(top, end), diameter: tool.shaftDiameter }
-	];
+	return [...drawn, { z: end, diameter }, { z: Math.max(top, end), diameter }];
 }
 
 function tip(tool: CamcraftTool): OutlinePoint[] {
@@ -89,12 +96,14 @@ export function neckedCutter(
 		diameter: Math.min(point.diameter, tool.shank_d)
 	}));
 	const isNecked = profile.some((point) => tool.shank_d - point.diameter > MIN_SEGMENT);
-	if (!isNecked || tool.flute_len < tool.corner_r) return undefined;
+	const hasDrawableTip =
+		tool.corner_r === 0 || (tool.corner_r >= MIN_SEGMENT && tool.corner_r <= tool.flute_len);
+	if (!isNecked || !hasDrawableTip) return undefined;
 	const outline = simplify([
 		...tip(tool),
 		line(tool.flute_len, tool.diameter / 2),
 		...toOutline(profile),
 		line(top, 0)
 	]);
-	return outline.length <= MAX_POINTS ? outline : undefined;
+	return checkOutline(outline);
 }

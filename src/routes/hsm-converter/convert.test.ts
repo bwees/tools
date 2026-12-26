@@ -177,11 +177,144 @@ describe('Fusion plasma cutter', () => {
 	});
 });
 
+describe('Incomplete or incorrect tools', () => {
+	const GEOMETRY = { DC: 6, LCF: 10, LB: 20, OAL: 30, SFDM: 6, NOF: 3 };
+	const PRESET = { name: 'Default', n: 9000, v_f: 500, v_f_plunge: 200 };
+
+	function convertFusion(tool: object, stock = STOCK) {
+		const base = {
+			type: 'flat end mill',
+			unit: 'millimeters',
+			description: 'Tool',
+			geometry: GEOMETRY,
+			'start-values': { presets: [PRESET] }
+		};
+		const library = JSON.stringify({ data: [{ ...base, ...tool }] });
+		return convertLibrary(readLibrary(strToU8(library)), stock);
+	}
+
+	const withPreset = (preset: object) => ({
+		'start-values': { presets: [{ ...PRESET, ...preset }] }
+	});
+
+	it('warns when no preset is for the stock', () => {
+		const aluminum = withPreset({ name: 'Aluminum' });
+		expect(convertFusion(aluminum)[0].warnings).toEqual([]);
+		expect(convertFusion(aluminum, 'mild_steel')[0].warnings).toEqual([
+			'No preset is for this stock. Check the speed and feed.'
+		]);
+	});
+
+	it.each([
+		['speed', { n: 0 }],
+		['feed', { v_f: 0, v_f_plunge: 0 }],
+		['positive speed', { n: -9000 }]
+	])('warns when the source has no %s', (_, preset) => {
+		const [tool] = convertFusion(withPreset(preset));
+		expect(tool.warnings).toEqual([
+			'The source has no usable speed or feed. Set them in CamCraft.'
+		]);
+		expect(tool.entry?.definition.rpm).toBeGreaterThan(0);
+		expect(tool.entry?.definition.feed).toBeGreaterThan(0);
+	});
+
+	it('uses the tool diameter when the shaft diameter is missing', () => {
+		const [tool] = convertFusion({ geometry: { ...GEOMETRY, SFDM: undefined } });
+		expect(tool.entry?.definition).toMatchObject({ shank_d: 6, cutter: undefined });
+	});
+
+	it('leaves out values that must be integers', () => {
+		const [tool] = convertFusion({
+			geometry: { ...GEOMETRY, NOF: 2.5 },
+			'post-process': { number: 1.5 }
+		});
+		expect(tool.entry?.number).toBeUndefined();
+		expect(tool.entry?.definition.flutes).toBeUndefined();
+	});
+
+	it.each([
+		['a negative size', { geometry: { ...GEOMETRY, SFDM: -6 } }, 'negative'],
+		['no geometry', { geometry: undefined }, 'diameter'],
+		['a type that is an object property', { type: '__proto__' }, '__proto__'],
+		[
+			'an incorrect pitch range',
+			{ type: 'thread mill', geometry: { ...GEOMETRY, NT: 1, TPX: 1, TPN: 2 } },
+			'pitch'
+		]
+	])('shows a problem for a tool with %s', (_, tool, problem) => {
+		const [converted] = convertFusion(tool);
+		expect(converted.entry).toBeUndefined();
+		expect(converted.problem).toContain(problem);
+	});
+
+	it.each([
+		['the flute length', 'lollipop mill', { DC: 6, LCF: 1, SFDM: 3 }],
+		['the cone angle', 'center drill', { TA: 180, 'tip-diameter': 2, 'tip-length': 2 }],
+		['the tip diameter', 'radius mill', { DC: 0.000001, RE: 1 }]
+	])('shows a problem when %s of a %s is not possible', (_, type, geometry) => {
+		const [tool] = convertFusion({ type, geometry: { ...GEOMETRY, ...geometry } });
+		expect(tool.problem).toBeDefined();
+	});
+
+	it.each(['ball end mill', 'probe'])('keeps a %s whose radius needs rounding', (type) => {
+		const [tool] = convertFusion({ type, geometry: { ...GEOMETRY, DC: 6.000001 } });
+		const { corner_r, diameter } = tool.entry!.definition;
+		expect(corner_r).toBe(diameter / 2);
+	});
+
+	it('removes text and numbers that CamCraft refuses', () => {
+		const [tool] = convertFusion({
+			description: 'Mill \ud83d',
+			vendor: '😀'.repeat(90),
+			'post-process': { number: 100_000 }
+		});
+		expect(tool.entry?.name.isWellFormed()).toBe(true);
+		expect(tool.entry?.number).toBeUndefined();
+		expect(tool.entry?.definition.vendor).toBe('😀'.repeat(80));
+	});
+
+	it('leaves out a holder that is larger than CamCraft accepts', () => {
+		const segments = [{ height: 3000, 'lower-diameter': 50, 'upper-diameter': 50 }];
+		const [tool] = convertFusion({ holder: { unit: 'millimeters', segments } });
+		expect(tool.entry?.definition.body).toBeUndefined();
+		expect(tool.warnings).toEqual(['The holder outline is not valid, so it is not included.']);
+	});
+
+	it('keeps a plasma cutter that has no presets', () => {
+		const [torch] = convertFusion({
+			type: 'plasma cutter',
+			geometry: { CW: 1.5 },
+			'start-values': undefined
+		});
+		expect(torch.entry?.definition).toMatchObject({ kind: 'torch', diameter: 1.5 });
+		expect(torch.warnings).toHaveLength(1);
+	});
+});
+
 describe('Other files', () => {
 	it('reads UTF-16 text', () => {
 		const text = demo.replace('utf-8', 'utf-16');
 		const bytes = new Uint8Array(new Uint16Array([0xfeff, ...text].map(toCodeUnit)).buffer);
 		expect(readLibrary(bytes)).toHaveLength(10);
+	});
+
+	it('selects the tool library in an archive with more files', () => {
+		const archive = zipSync({
+			'__MACOSX/._tools.json': strToU8('metadata'),
+			'info.json': strToU8('{}'),
+			'tools.json': strToU8(fusionLibrary)
+		});
+		expect(readLibrary(archive)).toHaveLength(2);
+	});
+
+	it('refuses an archive with more than one possible library', () => {
+		const archive = zipSync({ 'a.json': strToU8('{}'), 'b.json': strToU8('{}') });
+		expect(() => readLibrary(archive)).toThrow('more than one');
+	});
+
+	it('refuses an HSM library that is not complete', () => {
+		const half = demo.slice(0, demo.length / 2);
+		expect(() => readLibrary(strToU8(half))).toThrow('damaged');
 	});
 
 	it.each(['<html/>', '{"data": 1}', 'text'])('refuses %s', (content) => {

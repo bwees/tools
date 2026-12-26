@@ -96,7 +96,10 @@ function toSourceTool(tool: Element): SourceTool {
 }
 
 export function readHsm(xml: string): SourceTool[] {
-	const root = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
+	const document = new DOMParser().parseFromString(xml, 'text/xml');
+	if (document.querySelector('parsererror'))
+		throw new UnreadableLibraryError('This file is damaged.');
+	const root = document.documentElement;
 	if (!ROOT_ELEMENTS.has(root.localName))
 		throw new UnreadableLibraryError('This file is not an HSM tool library.');
 	return childrenOf(root, 'tool').map(toSourceTool);

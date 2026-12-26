@@ -19,6 +19,7 @@ export class Converter {
 	#view = $state(View.All);
 	#limit = $state(PAGE_SIZE);
 	#source = $state.raw<SourceTool[]>([]);
+	#file?: File;
 
 	readonly tools = $derived(convertLibrary(this.#source, this.stock));
 	readonly entries = $derived(this.tools.flatMap((tool) => tool.entry ?? []));
@@ -41,14 +42,18 @@ export class Converter {
 	}
 
 	async open(file: File) {
+		this.#file = file;
 		this.error = '';
 		this.#source = [];
 		this.fileName = file.name;
 		this.view = View.All;
 		try {
-			this.#source = readLibrary(new Uint8Array(await file.arrayBuffer()));
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			if (this.#file !== file) return;
+			this.#source = readLibrary(bytes);
 			if (this.#source.length === 0) this.error = 'This library has no tools.';
 		} catch (error) {
+			if (this.#file !== file) return;
 			this.error =
 				error instanceof UnreadableLibraryError ? error.message : 'This file is damaged.';
 		}
